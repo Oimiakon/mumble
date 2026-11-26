@@ -18,9 +18,75 @@
 #include <QtGui/QClipboard>
 #include <QtGui/QContextMenuEvent>
 #include <QtGui/QKeyEvent>
+#include <QtGui/QPainter>
+#include <QtGui/QPaintEvent>
+#include <QtGui/QResizeEvent>
+#include <QtGui/QShowEvent>
 #include <QtWidgets/QScrollBar>
 
 LogTextBrowser::LogTextBrowser(QWidget *p) : QTextBrowser(p) {
+}
+
+void LogTextBrowser::refreshCover() {
+	// Load in the current "skin" search path. It is set by Themes::setTheme()
+	// before the stylesheet is applied, so showing the widget or receiving a
+	// StyleChange event is early enough to find log.png.
+	const bool ok = m_cover.loadFromSkin(QStringLiteral("log.png"));
+
+	if (ok && !m_coverActive) {
+		m_coverActive = true;
+
+		// Only the background is taken over. Colours, fonts, borders and
+		// padding still come from the unmodified skin stylesheet.
+		setStyleSheet(QStringLiteral("QTextBrowser { background: transparent; }"));
+
+		// The cover bitmap is opaque and always fills the viewport, so Qt must
+		// not erase it with the palette first (that is what causes flashing).
+		viewport()->setAttribute(Qt::WA_OpaquePaintEvent, true);
+		viewport()->setAttribute(Qt::WA_NoSystemBackground, true);
+		viewport()->setAutoFillBackground(false);
+	} else if (!ok && m_coverActive) {
+		// Switching to a theme without log.png: restore the QSS background.
+		m_coverActive = false;
+		setStyleSheet(QString());
+	}
+
+	if (m_coverActive) {
+		m_cover.prepare(viewport()->size(), viewport()->devicePixelRatioF());
+	}
+}
+
+void LogTextBrowser::paintEvent(QPaintEvent *event) {
+	if (m_coverActive) {
+		QPainter painter(viewport());
+		m_cover.paint(painter, viewport()->rect(), viewport()->devicePixelRatioF());
+	}
+
+	QTextBrowser::paintEvent(event);
+}
+
+void LogTextBrowser::resizeEvent(QResizeEvent *event) {
+	QTextBrowser::resizeEvent(event);
+
+	// Build the bitmap for the new size before the first paint of this frame.
+	if (m_coverActive) {
+		m_cover.prepare(viewport()->size(), viewport()->devicePixelRatioF());
+	}
+}
+
+void LogTextBrowser::changeEvent(QEvent *event) {
+	QTextBrowser::changeEvent(event);
+
+	// Themes::apply() calls QApplication::setStyleSheet(), which delivers a
+	// StyleChange event. Re-resolve the skin path so theme switching works.
+	if (event->type() == QEvent::StyleChange) {
+		refreshCover();
+	}
+}
+
+void LogTextBrowser::showEvent(QShowEvent *event) {
+	QTextBrowser::showEvent(event);
+	refreshCover();
 }
 
 int LogTextBrowser::getLogScroll() {

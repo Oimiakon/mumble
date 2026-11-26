@@ -12,6 +12,7 @@
 
 #include "QtUtils.h"
 #include "Timer.h"
+#include "coverbackground.h"
 
 class UserDelegate : public QStyledItemDelegate {
 private:
@@ -41,7 +42,16 @@ private:
 	qt_unique_ptr< UserDelegate > m_userDelegate;
 	void adjustIcons();
 
+	CoverBackground m_cover;
+	bool m_coverActive = false;
+	void refreshCover();
+
 protected:
+	void paintEvent(QPaintEvent *event) Q_DECL_OVERRIDE;
+	void resizeEvent(QResizeEvent *event) Q_DECL_OVERRIDE;
+	void changeEvent(QEvent *event) Q_DECL_OVERRIDE;
+	void showEvent(QShowEvent *event) Q_DECL_OVERRIDE;
+
 	void mouseReleaseEvent(QMouseEvent *) Q_DECL_OVERRIDE;
 	void keyPressEvent(QKeyEvent *) Q_DECL_OVERRIDE;
 	bool event(QEvent *) Q_DECL_OVERRIDE;

@@ -141,6 +141,8 @@ set(MUMBLE_SOURCES
 	"QuitBehavior.h"
 	"CustomElements.cpp"
 	"CustomElements.h"
+	"coverbackground.cpp"
+	"coverbackground.h"
 	"Database.cpp"
 	"Database.h"
 	"DeveloperConsole.cpp"

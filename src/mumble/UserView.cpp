@@ -16,6 +16,9 @@
 #include <QtGui/QDesktopServices>
 #include <QtGui/QHelpEvent>
 #include <QtGui/QPainter>
+#include <QtGui/QPaintEvent>
+#include <QtGui/QResizeEvent>
+#include <QtGui/QShowEvent>
 #include <QtWidgets/QWhatsThis>
 
 UserDelegate::UserDelegate(QObject *p) : QStyledItemDelegate(p) {
@@ -121,6 +124,63 @@ UserView::UserView(QWidget *p) : QTreeView(p), m_userDelegate(make_qt_unique< Us
 	QTimer::singleShot(0, [this]() { adjustIcons(); });
 
 	connect(this, SIGNAL(doubleClicked(const QModelIndex &)), this, SLOT(nodeActivated(const QModelIndex &)));
+}
+
+void UserView::refreshCover() {
+	// menu.png is resolved through the "skin" search path that
+	// Themes::setTheme() installs for QSS url(skin:...) lookups.
+	const bool ok = m_cover.loadFromSkin(QStringLiteral("menu.png"));
+
+	if (ok && !m_coverActive) {
+		m_coverActive = true;
+
+		// Take over only the background; every other QTreeView rule from the
+		// skin stays in effect.
+		setStyleSheet(QStringLiteral("QTreeView { background: transparent; }"));
+
+		viewport()->setAttribute(Qt::WA_OpaquePaintEvent, true);
+		viewport()->setAttribute(Qt::WA_NoSystemBackground, true);
+		viewport()->setAutoFillBackground(false);
+	} else if (!ok && m_coverActive) {
+		m_coverActive = false;
+		setStyleSheet(QString());
+	}
+
+	if (m_coverActive) {
+		m_cover.prepare(viewport()->size(), viewport()->devicePixelRatioF());
+	}
+}
+
+void UserView::paintEvent(QPaintEvent *event) {
+	if (m_coverActive) {
+		QPainter painter(viewport());
+		m_cover.paint(painter, viewport()->rect(), viewport()->devicePixelRatioF());
+	}
+
+	QTreeView::paintEvent(event);
+}
+
+void UserView::resizeEvent(QResizeEvent *event) {
+	QTreeView::resizeEvent(event);
+
+	// Prepare the new size before the first paint so maximize/restore does not
+	// flash a stale background.
+	if (m_coverActive) {
+		m_cover.prepare(viewport()->size(), viewport()->devicePixelRatioF());
+	}
+}
+
+void UserView::changeEvent(QEvent *event) {
+	QTreeView::changeEvent(event);
+
+	if (event->type() == QEvent::StyleChange) {
+		refreshCover();
+	}
+}
+
+void UserView::showEvent(QShowEvent *event) {
+	QTreeView::showEvent(event);
+	refreshCover();
 }
 
 void UserView::adjustIcons() {
